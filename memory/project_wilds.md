@@ -186,7 +186,7 @@ Each instrument has an entry in the TCS (TCS Command → Instrument Name). DeVen
 - Open: our newScienceTarget sends `pointingOriginX/Y = 0.0` (as LDT's example does) — does that override the instrument's pointing origin? If so WILDS must send the slit position
 
 ### Motorized Stages (confirmed by user 2026-10-13)
-- **ADC:** 2 stages on a SmarAct MCS2. Driven autonomously by TCS telemetry (parallactic angle + elevation)
+- **ADC:** 2 stages on a SmarAct MCS2. Driven autonomously by TCS telemetry (parallactic angle + elevation). The stages **rotate the ADC prism pairs; they do not insert or remove the ADC**. Whether the ADC is installed is a **configuration value** (user, 2026-12-06): the live operational setting `adc.conf.installed` in wilds-control, already implemented (default yes). The optical PDR (WILDS-PDR-OPT-0001, Nov 2026, p. 12-13, 67, 77) says the ADC shifts the focal plane by 3.55 mm; with it absent the LDT secondary needs **310 µm** of piston to recover the same plane (with it present, ~11 µm std scatter about nominal). So the LDT↔WILDS focus offset must be keyed to the installed/not-installed config. Sign and the mapping to the AOS `AbsoluteFocusOffset` unconfirmed
 - **Slit:** a stage sets the slit **width**; the spectrograph (science) cameras see the light that passes through the slit. **SmarAct** stage (confirmed by user 2026-10-25)
 - **Calibration lamps:** **2 lamps**, each switched on/off **and** moved In/Out of the optical path by its own stage. The lamp stages are SmarAct too, on the shared MCS2 (ch 3, 4; user, 2026-11-04). Power switching **TBD**. Lamp types not yet known
 - **Shutter:** single, driven by the Archon controller

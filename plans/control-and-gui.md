@@ -237,6 +237,23 @@ Procedure: step the telescope focus through a range centred on *LDT focus + WILD
 measure the star size (HFD/FWHM) on guide-camera frames, fit a curve (V or hyperbola), move
 to the minimum and log the result.
 
+**Calibration (`focus.cal`).** The offset between LDT's focus and WILDS's best focus is
+measured at commissioning and kept as a calibration value, **one per ADC state**, because the
+ADC moves the focal plane (optical PDR: the two states are about 310 µm of secondary piston
+apart; sign and the AOS mapping to be confirmed):
+
+| Field | Unit | Meaning |
+|---|---|---|
+| `offset_adc_m` | m | LDT → WILDS focus offset with the ADC in the instrument; `None` = not measured |
+| `offset_no_adc_m` | m | the same with the ADC out; `None` = not measured |
+
+The one in force follows the live `adc.conf.installed`: a procedure reads it once, in its
+snapshot, and takes `offset_adc_m` or `offset_no_adc_m` accordingly, so a change of the flag
+cannot move it mid-scan. A missing value is not guessed: the autofocus centres on LDT focus and
+scans the wide range, says so in its events, and offers to save the result as the offset for
+the current state. Each result is logged with the ADC state it was measured in, and saving a
+measured offset records the state with it (who, when, why, as for any calibration).
+
 **LDT messages**
 
 | Dir | Topic | Content | Notes |
@@ -303,6 +320,21 @@ One controller means one failure point: a controller fault or a pulled cable sto
 Moves to a preset are refused until the stage is referenced. Lamp stages must define the
 presets `in` and `out`. On an ADC, a preset move (e.g. `zero`, `park`) is `409` while
 auto-tracking is on.
+
+**ADC installed or not.** The ADC stages *rotate* the prism pairs; they do not insert or
+remove the ADC. Whether it is in the instrument is the operational setting `adc.conf.installed`
+(default yes), live like any other: the control holder changes it when the module is fitted or
+removed, with no restart. When it is `no`:
+
+- every ADC command and tracking is refused (`409 not_installed`), tracking that was running
+  ends, and the ADC panel is greyed out;
+- the lifecycle treats the ADC as absent: never operational, not started up or shut down, and
+  left out of the system's status;
+- the status says so, and so should `wilds.loisTelemetry` and the headers of science frames
+  (absent, not stage angles);
+- the focus offset for the "no ADC" state is the one in force. The ADC shifts the focal plane
+  (optical PDR: 3.55 mm at the focal plane, 310 µm of secondary piston to match without it), so
+  each state has its own offset; a missing one is flagged, not guessed.
 
 **LDT messages**
 
@@ -388,7 +420,7 @@ operator reviews and saves it.
 | Slit pixel on the guide camera | lamp-illuminated slit image | none |
 | IAA (slit orientation vs rotator) | rotate in steps, track a star across the slit | → target with stepped `rotPA`; ← `TCSTcsStatusSV` rotator fields. Procedure on Confluence: "IAA and center of rotation measurement". |
 | Pointing origin (slit centre) | centre of rotation vs slit | ← `TCSTcsStatusSV`; the result goes to LIG for WILDS's instrument entry |
-| LDT ↔ WILDS focus offset | autofocus after LDT's own focus | → AOS focus; ← `AOSDataPacket` |
+| LDT ↔ WILDS focus offset | autofocus after LDT's own focus; **repeat for each ADC state** (the optical PDR puts the two ~310 µm of secondary piston apart, sign and AOS mapping to confirm) | → AOS focus; ← `AOSDataPacket` |
 | Parfocality check | focus on the guide camera, inspect science frames | AOS focus |
 | ADC zero points | lamps or star | none |
 
@@ -478,9 +510,9 @@ own database holds only the observing log; there are no user accounts (§3.11).
 | Science cameras (Archon VIS, UV), each | default exposure time; window (lines, pixels, pre/post-skip, overscan); binning (h, v); CCD temperature setpoint; autoflush and flush count; readout speed, amplifiers and gain, depending on what the STA ACF exposes; ACF file in use (read-only) |
 | Every MCS2 stage | `presets` (native units, shown in physical units), `close_enough`, speed, acceleration, travel limits, reference/calibrate actions |
 | Slit stage (MCS2 ch 0) | presets shown as width in mm and arcsec at 8.02″/mm |
-| ADC (MCS2 ch 1, 2), each | presets shown in degrees; zero point, travel limits, speed; tracking model parameters, update rate and dead-band (minimum change before moving) |
+| ADC (MCS2 ch 1, 2), each | `installed` (whether the ADC is in the instrument; default yes; live); presets shown in degrees; zero point, travel limits, speed; tracking model parameters, update rate and dead-band (minimum change before moving) |
 | Calibration lamps (×2) | name/type, warm-up time, maximum on-time; In/Out stage (MCS2 ch 3, 4) with required presets `in` and `out` |
-| Autofocus | scan range, steps, exposure, star-size metric (HFD/FWHM), fit model, settle wait; LDT ↔ WILDS focus offset (calibration) |
+| Autofocus | scan range, steps, exposure, star-size metric (HFD/FWHM), fit model, settle wait; LDT ↔ WILDS focus offset (calibration, `focus.cal`: `offset_adc_m` and `offset_no_adc_m`, chosen by `adc.conf.installed`, §3.4); the one for the current state is the scan's starting point, and none stored means a wide scan |
 | Acquisition | tolerance (arcsec), maximum iterations, exposure, solver scale hints, centroid fallback on/off, offset type (TPLANE/Simple) |
 | Telescope interface | target defaults (rotator frame `Target`, effective wavelength), Locutus dictionary names; broker host (deployment) |
 | Data storage | instrument ID and abbreviation, file naming, rollover rule (noon UT−5 h), data directories (deployment) |
